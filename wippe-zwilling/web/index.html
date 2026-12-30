@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Wippen-Zwilling</title>
+<meta name="claude:search" content="Digitaler Zwilling einer einachsigen Wippe mit zwei Propellermotoren, eine interaktive Regelungstechnik-Simulation. Man gibt einen Sollwinkel vor, stößt die Wippe an, verstellt PID- und Filterwerte und fährt einen Abnahmeversuch mit Sprung und Störung. Aluminiumgraue Prüfstandsansicht mit orangem Zeiger, Winkelskala und Live-Kurven. Auch: PID-Simulator, Balancierbalken, Software-in-the-Loop.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--feld:light-dark(#d3d6da,#22252a);--karte:light-dark(#fff,#1b1d21);--ink:light-dark(#101113,#f1f2f3);--leise:light-dark(#54585f,#a9aeb6);--linie:light-dark(#c3c7cc,#3a3e45);--ist:light-dark(#e04400,#ff5a14);--est:light-dark(#1f66d1,#4f8ff0);--gut:light-dark(#0a6b32,#58c986);--rot:light-dark(#b3171d,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:28px max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
+.feld{background:var(--feld)}.karte{background:var(--karte)}
+h1,h2{font-weight:500;line-height:1.1;margin:0}h1{font-size:34px}h2{font-size:26px;margin-bottom:8px}
+p{margin:0 0 14px;max-width:68ch}.leise{color:var(--leise)}
+.kopf{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+.kopf p{margin:0}
+#wippe{display:block;width:100%;max-height:52vh;margin-block:4px}
+#wippe text{font:500 17px Geist,system-ui,sans-serif;fill:var(--ink)}
+.zahlen{display:flex;flex-wrap:wrap;gap:8px 32px}.zahlen div{min-width:112px}
+.zahlen b{display:block;font-size:28px;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums}
+.zahlen span,.leg{font-size:14px;color:var(--leise)}
+i.m{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}i.d{border-top-style:dashed}
+button,select{font:500 16px Geist,system-ui,sans-serif;min-height:44px;padding:8px 16px;border:1px solid var(--ink);border-radius:4px;background:transparent;color:var(--ink);cursor:pointer}
+select{background:var(--karte)}
+button.haupt{background:var(--ink);color:var(--bg)}button[aria-pressed=true]{background:var(--ist);border-color:var(--ist);color:#101113}
+:focus-visible{outline:3px solid var(--est);outline-offset:2px}
+.reihe{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-block:14px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ist);cursor:pointer}
+label.s{display:block}label.s span{display:flex;justify-content:space-between;gap:12px}label.s output{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+label.s small{display:block;font-size:14px;color:var(--leise)}
+.zwei{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 40px}
+canvas{display:block;width:100%;height:220px;touch-action:pan-y}#cu{height:120px}#ca{height:300px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 20px;margin:6px 0}
+table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--linie);font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--leise)}
+.ok{color:var(--gut);font-weight:600}.nok{color:var(--rot);font-weight:600}
+#hinweis,#fehler{border:2px solid var(--rot);padding:12px 16px;margin-bottom:14px}#fehler pre{overflow:auto;max-height:260px;font-size:13px;margin:8px 0 0}
+[hidden]{display:none!important}
+.sg{border:2px solid var(--ink);max-width:720px}.sg>div{padding:10px 14px;border-top:2px solid var(--ink)}.sg>div:first-child{border-top:0}
+.sg .innen{padding:0 0 0 34px}.sg .innen>div{padding:10px 14px;border-left:2px solid var(--ink);border-top:2px solid var(--ink)}.sg .innen>div:first-child{border-top:0}
+.sg .du{background:var(--ist);color:#101113;font-weight:500}
+summary{cursor:pointer;min-height:44px;font-size:18px;font-weight:500}
+code{font-size:.92em;overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px;table-layout:fixed}th,td{padding-right:6px;hyphens:auto}}
+</style></head><body>
+<header class="band feld" style="padding-bottom:20px">
+ <div id="fehler" hidden role="alert"><b>Dein Code lässt sich nicht bauen. Es läuft weiter die letzte gültige Fassung.</b><pre></pre></div>
+ <div class="kopf"><h1>Wippen-Zwilling</h1><p class="leise">Simulation mit angenommenen, nicht gemessenen Parametern</p></div>
+ <svg id="wippe" viewBox="0 0 900 460" role="img" aria-label="Wippe von vorn mit Winkelskala">
+  <g id="skala"></g>
+  <path d="M385 440h130l-40-200h-50z" fill="var(--leise)"/><path d="M475 240l40 200h-26l-36-200z" fill="var(--ink)" opacity=".35"/>
+  <rect x="330" y="436" width="240" height="14" fill="var(--ink)"/>
+  <line id="zsoll" x1="450" y1="230" x2="800" y2="230" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="9 7"/>
+  <line id="zest" x1="764" y1="230" x2="804" y2="230" stroke="var(--est)" stroke-width="6"/>
+  <g id="balken">
+   <rect x="146" y="221" width="608" height="18" rx="3" fill="var(--ink)"/><path d="M754 226h50l0 8h-50z" fill="var(--ist)"/>
+   <rect x="418" y="203" width="64" height="18" rx="2" fill="var(--est)"/><text x="450" y="195" text-anchor="middle">IMU</text>
+   <g id="ml"></g><g id="mr"></g>
+  </g>
+  <circle cx="450" cy="230" r="15" fill="var(--feld)" stroke="var(--ink)" stroke-width="5"/>
+ </svg>
+ <div class="zahlen">
+  <div><span><i class="m d"></i>Soll</span><b id="vsoll"></b></div>
+  <div><span><i class="m" style="color:var(--ist)"></i>Ist</span><b id="vist"></b></div>
+  <div><span><i class="m" style="color:var(--est)"></i>Schätzung Filter</span><b id="vest"></b></div>
+  <div><span>Motor links</span><b id="vl"></b></div>
+  <div><span>Motor rechts</span><b id="vr"></b></div>
+ </div>
+ <label class="s" style="margin-top:10px"><span>Sollwinkel <output id="osoll"></output></span><input type="range" id="soll" min="-25" max="25" step="1" value="0"></label>
+ <div class="reihe" style="margin-bottom:0">
+  <button class="haupt" id="sprung">Sprung auf 10°</button><button id="sl">Links anstoßen</button><button id="sr">Rechts anstoßen</button>
+  <button id="aus" aria-pressed="false">Motoren aus</button><button id="pause" aria-pressed="false">Pause</button><button id="lupe" aria-pressed="false">Zeitlupe</button><button id="neu">Neu starten</button>
+ </div>
+</header>
+<main>
+<section class="band karte">
+ <h2>Winkel der letzten 10 Sekunden</h2>
+ <div class="leg"><span><i class="m d" style="color:var(--ink)"></i>Soll</span><span><i class="m" style="color:var(--ist)"></i>Ist</span><span><i class="m" style="color:var(--est)"></i>Schätzung</span></div>
+ <canvas id="cw" aria-label="Winkelverlauf in Grad"></canvas>
+ <p style="margin:14px 0 4px;font-weight:500">Stellwert des Reglers, von −1 bis +1</p>
+ <canvas id="cu" aria-label="Verlauf des Stellwerts"></canvas>
+</section>
+<section class="band">
+ <h2>Regler wählen und einstellen</h2>
+ <p>Filter und PID lassen sich einzeln umschalten. So kannst du deinen PID testen, während noch der Referenzfilter läuft, und umgekehrt.</p>
+ <div id="hinweis" hidden></div>
+ <div class="zwei">
+  <div><label for="wf" style="font-weight:500">Lagefilter</label><div class="reihe"><select id="wf"><option value="1">Referenz</option><option value="0">Mein Code (mein_filter.h)</option></select></div><div id="rf"></div></div>
+  <div><label for="wp" style="font-weight:500">PID-Regler</label><div class="reihe"><select id="wp"><option value="1">Referenz</option><option value="0">Mein Code (mein_pid.h)</option></select></div><div id="rp"></div></div>
+ </div>
+ <div class="reihe"><button id="kopie">Werte als C++ kopieren</button><button id="grund">Werte aus dem Code laden</button><span id="kmeld" class="leise" role="status"></span></div>
+</section>
+<section class="band karte">
+ <h2>Abnahmeversuch</h2>
+ <p>Sprung auf 10° bei 2 s, Stoß bei 5 s. Der graue Bereich ist das Band von ±1°. Der Versuch läuft mit denselben C++-Funktionen wie das Testprogramm.</p>
+ <div class="reihe"><button class="haupt" id="abn">Abnahme fahren</button><span id="astand" class="leise" role="status"></span></div>
+ <div class="leg" id="aleg"></div>
+ <canvas id="ca" aria-label="Winkelverlauf im Abnahmeversuch"></canvas>
+ <table><thead><tr><th>Kriterium</th><th>Grenze</th><th>Auswahl</th><th>Referenz</th></tr></thead><tbody id="atab"></tbody></table>
+ <p class="leise" style="margin-top:12px">Startwerte, nicht endgültig. Die Grenze für die Erholung nach dem Stoß ist eine Annahme.</p>
+</section>
+<section class="band">
+ <h2>Was in jedem Takt passiert</h2>
+ <p>500-mal pro Sekunde. Die orangen Blöcke schreibst du selbst.</p>
+ <div><div class="sg">
+  <div>Wippe 1 s waagerecht halten, Motoren aus: <span style="background:var(--ist);color:#101113;padding:2px 6px">Filter kalibrieren</span></div>
+  <div style="border-bottom:0">Wiederhole alle 2 ms</div>
+  <div class="innen" style="border-top:0"><div style="border-top:2px solid var(--ink)">IMU lesen: Drehrate und Beschleunigung</div><div class="du">Lagefilter: Winkel und Drehrate schätzen</div><div class="du">PID: Stellwert aus Soll und Schätzung berechnen</div><div>Mischer: links = 0,5 − Stellwert/2, rechts = 0,5 + Stellwert/2</div><div>Motoren stellen. Im Zwilling rechnet hier die Physik 8 Teilschritte</div></div>
+ </div></div>
+</section>
+<section class="band karte">
+ <details id="pd"><summary>Physikparameter der Wippe ändern</summary>
+ <p>Alle Werte sind Annahmen, bis die echte Wippe vermessen ist. Dauerhaft änderst du sie nur in <code>zwilling/wippe_parameter.h</code>.</p>
+ <div class="reihe"><button id="pgrund">Annahmen wiederherstellen</button></div><div class="zwei" id="params"></div></details>
+</section>
+</main>
+<script>
+{
+const LOKAL=__LOKAL__,BASIS="__WASM_BASE64__",$=i=>document.getElementById(i),RAD=Math.PI/180;
+const de=(x,n=1)=>Number.isFinite(x)?x.toFixed(n).replace('-','−').replace('.',','):'ungültig';
+const FELDER=[['kp','P-Anteil kp',.1,.0005,4],['ki','I-Anteil ki',.3,.005,3],['kd','D-Anteil kd',.02,.0001,4],['T','Zeitkonstante',2,.01,2]];
+let W,wahlF=1,wahlP=1,pause=false,lupe=false,aus=false,rest=0,letzte=0,verlauf=[],werk={},pwerk=[],lauf=null;
+let merk={};try{merk=JSON.parse(localStorage.getItem('wippe')||'{}')||{}}catch{}
+merk.g=merk.g||{};merk.p=merk.p||{};
+const sichern=()=>{try{localStorage.setItem('wippe',JSON.stringify({...merk,wahlF,wahlP}))}catch{}};
+const floats=(p,n)=>new Float32Array(W.memory.buffer,p,n);
+const text=p=>{const b=new Uint8Array(W.memory.buffer);let e=p;while(b[e])e++;return new TextDecoder().decode(b.slice(p,e))};
+const zst=()=>floats(W.zustand(),10);
+
+async function laden(bytes){
+  const neu=(await WebAssembly.instantiate(bytes,{})).instance.exports;
+  neu._initialize();W=neu;
+  // Gemerkte Reglerstellungen gelten nur, solange der Wert im Code derselbe ist.
+  for(const r of[0,1])for(let f=0;f<4;f++){const k=r+'-'+f,b=W.regler_wert(r,f);werk[k]=b;const m=merk.g[k];if(m&&m[0]===b)W.regler_setzen(r,f,m[1]);else delete merk.g[k]}
+  pwerk=[];
+  for(let i=0;i<W.param_anzahl();i++){const name=text(W.param_text(i,0)),b=W.param_wert(i,0);pwerk.push({name,b});const m=merk.p[name];if(m&&m[0]===b)W.param_setzen(i,m[1]);else delete merk.p[name]}
+  reglerZeigen();paramZeigen();neustart();abnahme();
+}
+function neustart(){W.starten(wahlF,wahlP);W.soll(+$('soll').value);aus=false;$('aus').setAttribute('aria-pressed',false);verlauf=[];rest=0}
+
+function schieber(ziel,id,name,klein,min,max,schritt,wert,zeige,setzen){
+  const l=document.createElement('label'),s=document.createElement('span'),o=document.createElement('output'),r=document.createElement('input');
+  l.className='s';s.append(name,o);r.type='range';r.id=id;r.min=min;r.max=max;r.step=schritt;r.value=wert;o.textContent=zeige(wert);
+  r.oninput=()=>{o.textContent=zeige(+r.value);setzen(+r.value);sichern()};
+  l.append(s);if(klein){const k=document.createElement('small');k.textContent=klein;l.append(k)}l.append(r);ziel.append(l);
+}
+function reglerZeigen(){
+  $('wf').value=wahlF;$('wp').value=wahlP;$('rf').replaceChildren();$('rp').replaceChildren();
+  for(let f=0;f<4;f++){const[n,t,max,st,nk]=FELDER[f],ref=f===3?wahlF:wahlP,k=ref+'-'+f;
+    schieber($(f===3?'rf':'rp'),'g'+n,t,'',0,Math.max(max,werk[k]*2),st,W.regler_wert(ref,f),x=>de(x,nk)+(f===3?' s':''),x=>{W.regler_setzen(ref,f,x);merk.g[k]=[werk[k],x];veraltet()})}
+}
+function paramZeigen(){
+  $('params').replaceChildren();
+  pwerk.forEach((p,i)=>{const e=text(W.param_text(i,1)),mn=W.param_wert(i,1),mx=W.param_wert(i,2);
+    schieber($('params'),'p-'+p.name,text(W.param_text(i,2)),'Später messen: '+text(W.param_text(i,3)),mn,mx,(mx-mn)/500,W.param_wert(i,0),x=>e?de(x,mx<.02?5:mx<1.5?3:2)+' '+e:de(x*100,0)+' %',x=>{W.param_setzen(i,x);merk.p[p.name]=[p.b,x];veraltet()})});
+}
+const veraltet=()=>{$('astand').textContent='Einstellungen geändert, bitte Abnahme neu fahren.'};
+
+const probe=document.createElement('span');probe.hidden=true;document.body.append(probe);
+const F=n=>{probe.style.color=`var(--${n})`;return getComputedStyle(probe).color};
+// Ein Diagramm: reihen=[{x,y,farbe,strich}], alle auf einer Achse. zeiger = Mausposition in x-Pixeln.
+function plot(c,{x0,x1,y0,y1,ticks,xt,xf,reihen,band,marken=[],nk=1,einheit='°'}){
+  const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;if(!w)return;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.font='13px Geist,system-ui,sans-serif';
+  const L=40,R=w-8,O=marken.length?22:8,U=h-24,X=x=>L+(x-x0)/(x1-x0)*(R-L),Y=y=>U-(y-y0)/(y1-y0)*(U-O);
+  const ink=F('ink'),leise=F('leise'),linie=F('linie');
+  if(band){g.fillStyle=linie;g.globalAlpha=.55;for(const[a,b,m,r]of band)g.fillRect(X(a),Y(m+r),X(b)-X(a),Y(m-r)-Y(m+r));g.globalAlpha=1}
+  g.lineWidth=1;g.strokeStyle=linie;g.fillStyle=leise;g.textAlign='right';g.textBaseline='middle';
+  for(const t of ticks){g.beginPath();g.moveTo(L,Y(t));g.lineTo(R,Y(t));g.stroke();g.fillText(de(t,Number.isInteger(t)?0:1),L-7,Y(t))}
+  g.textBaseline='alphabetic';for(const t of xt){g.textAlign=X(t)>R-20?'right':'center';g.fillText(xf(t),X(t),h-6)}
+  for(const[t,n]of marken){g.beginPath();g.moveTo(X(t),O);g.lineTo(X(t),U);g.stroke();g.textAlign='left';g.fillText(n,X(t)-2,14)}
+  g.save();g.beginPath();g.rect(L,O-2,R-L,U-O+4);g.clip();g.lineJoin='round';
+  for(const r of reihen){g.strokeStyle=r.farbe;g.lineWidth=2;g.setLineDash(r.strich?[6,5]:[]);g.beginPath();let an=false;for(let i=0;i<r.x.length;i++){const y=r.y[i];if(!Number.isFinite(y)){an=false;continue}an?g.lineTo(X(r.x[i]),Y(y)):g.moveTo(X(r.x[i]),Y(y));an=true}g.stroke()}
+  g.restore();g.setLineDash([]);
+  if(c.mx!=null&&reihen[0]?.x.length){
+    const x=x0+(c.mx-L)/(R-L)*(x1-x0),xs=reihen[0].x;let i=xs.findIndex(v=>v>=x);if(i<0)i=xs.length-1;
+    const px=X(xs[i]);if(px>=L&&px<=R){g.strokeStyle=ink;g.beginPath();g.moveTo(px,O);g.lineTo(px,U);g.stroke();
+      const z=reihen.map(r=>`${r.name} ${de(r.y[i],nk)}${einheit}`),b=Math.max(...z.map(t=>g.measureText(t).width))+34,l=px+b+10>R?px-b-8:px+8;
+      g.fillStyle=F('bg');g.strokeStyle=ink;g.fillRect(l,O+4,b,z.length*19+10);g.strokeRect(l,O+4,b,z.length*19+10);
+      z.forEach((t,k)=>{g.fillStyle=reihen[k].farbe;g.fillRect(l+8,O+17+k*19,12,3);g.fillStyle=ink;g.textAlign='left';g.fillText(t,l+26,O+23+k*19)})}
+  }
+}
+for(const id of['cw','cu','ca']){const c=$(id);c.onpointermove=e=>{c.mx=e.offsetX;if(id==='ca')abnahmePlot()};c.onpointerleave=()=>{c.mx=null;if(id==='ca')abnahmePlot()}}
+
+function livePlot(){
+  const x=verlauf.map(v=>v[0]),ende=x.length?x[x.length-1]:0,x1=Math.max(10,ende),x0=x1-10,xt=[];
+  for(let t=Math.ceil(x0/2)*2;t<=x1;t+=2)xt.push(t);
+  const S=i=>verlauf.map(v=>v[i]),xf=t=>t+' s';
+  plot($('cw'),{x0,x1,y0:-36,y1:36,ticks:[-30,-15,0,15,30],xt,xf,reihen:[{name:'Soll',x,y:S(1),farbe:F('ink'),strich:1},{name:'Schätzung',x,y:S(3),farbe:F('est')},{name:'Ist',x,y:S(2),farbe:F('ist')}]});
+  plot($('cu'),{x0,x1,y0:-1.1,y1:1.1,ticks:[-1,0,1],xt,xf,nk:2,einheit:'',reihen:[{name:'Stellwert',x,y:S(8),farbe:F('ink')}]});
+}
+function fahre(f,p){const ok=W.abnahme(f,p),e=[...floats(W.abnahme_werte(),5)],s=floats(W.abnahme_spur(),16000),y=[],est=[],u=[],soll=[],x=[];
+  for(let i=0;i<4000;i+=4){x.push((i+1)/500);soll.push(s[i*4]);y.push(s[i*4+1]);est.push(s[i*4+2]);u.push(s[i*4+3])}return{ok,e,x,y,est,u,soll}}
+function abnahme(){
+  const a=fahre(wahlF,wahlP),alt=[];
+  for(let f=0;f<4;f++){alt.push(W.regler_wert(1,f));W.regler_setzen(1,f,werk['1-'+f])}
+  const r=fahre(1,1);alt.forEach((v,f)=>W.regler_setzen(1,f,v));
+  const gleich=wahlF&&wahlP&&alt.every((v,f)=>v===werk['1-'+f]);lauf={a,r,gleich};
+  const leer=[];if(!wahlF&&a.est.every(v=>v===0))leer.push('Dein Filter liefert durchgehend 0. Schreibe ihn in lib/Regler/src/mein_filter.h.');
+  if(!wahlP&&a.u.every(v=>v===0))leer.push('Dein PID liefert durchgehend 0. Schreibe ihn in lib/Regler/src/mein_pid.h oder stelle kp, ki und kd über 0.');
+  $('hinweis').hidden=!leer.length;$('hinweis').textContent=leer.join(' ');
+  $('astand').textContent=a.ok===3?'Auswahl bestanden.':'Auswahl nicht bestanden.';
+  $('aleg').innerHTML=`<span><i class="m d" style="color:var(--ink)"></i>Soll</span><span><i class="m" style="color:var(--ist)"></i>Auswahl</span>`+(gleich?'<span>Auswahl und Referenz sind gerade identisch</span>':'<span><i class="m" style="color:var(--est)"></i>Referenz</span>');
+  const zeit=(v,ok)=>`<td class="${ok?'ok':'nok'}">${v>2.99?'nicht erreicht':de(v,2)+' s'}, ${ok?'bestanden':'offen'}</td>`,z=v=>`<td>${de(v,1)}°</td>`;
+  $('atab').innerHTML=`<tr><td>Sprung eingeschwungen</td><td>unter 1 s</td>${zeit(a.e[0],a.ok&1)}${zeit(r.e[0],r.ok&1)}</tr><tr><td>Stoß ausgeregelt</td><td>unter 1 s</td>${zeit(a.e[3],a.ok&2)}${zeit(r.e[3],r.ok&2)}</tr><tr><td>Überschwingen</td><td>nur Info</td>${z(a.e[1])}${z(r.e[1])}</tr><tr><td>Auslenkung durch Stoß</td><td>nur Info</td>${z(a.e[2])}${z(r.e[2])}</tr><tr><td>Fehler des Filters</td><td>nur Info</td><td>${de(a.e[4],2)}°</td><td>${de(r.e[4],2)}°</td></tr>`;
+  abnahmePlot();
+}
+function abnahmePlot(){if(!lauf)return;const{a,r,gleich}=lauf,alle=[...a.y,...(gleich?[]:r.y),0,14],lo=Math.min(-2,...alle),hi=Math.max(...alle)+1,st=hi-lo>30?10:5,ticks=[];
+  for(let t=Math.ceil(lo/st)*st;t<=hi;t+=st)ticks.push(t);
+  plot($('ca'),{x0:0,x1:8,y0:lo,y1:hi,ticks,xt:[0,1,2,3,4,5,6,7,8],xf:t=>t+' s',band:[[2,8,10,1]],marken:[[2,'Sprung'],[5,'Stoß']],reihen:[{name:'Soll',x:a.x,y:a.soll,farbe:F('ink'),strich:1},...(gleich?[]:[{name:'Referenz',x:r.x,y:r.y,farbe:F('est')}]),{name:'Auswahl',x:a.x,y:a.y,farbe:F('ist')}]});
+}
+
+// Skala und Motoren der Wippe
+$('skala').innerHTML=Array.from({length:71},(_,i)=>i-35).map(a=>{const g=a%10===0,m=a%5===0,r=g?26:m?18:10,c=Math.cos(a*RAD),s=-Math.sin(a*RAD);
+  return`<line x1="${450+366*c}" y1="${230+366*s}" x2="${450+(366+r)*c}" y2="${230+(366+r)*s}" stroke="var(--ink)" stroke-width="${g?2.5:1.2}"/>`+(g?`<text x="${450+400*c}" y="${236+400*s}">${de(a,0)}°</text>`:'')}).join('');
+for(const[id,x]of[['ml',166],['mr',734]])$(id).innerHTML=`<rect x="${x-13}" y="184" width="26" height="38" rx="3" fill="var(--leise)"/><rect x="${x-2}" y="172" width="4" height="14" fill="var(--ink)"/><ellipse cx="${x}" cy="172" rx="62" ry="6" fill="var(--ink)" class="p"/><path class="f" fill="var(--ist)"/>`;
+function zeichne(z){
+  const dreh=a=>`rotate(${Number.isFinite(a)?-a:0} 450 230)`;
+  $('balken').setAttribute('transform',dreh(z[2]));$('zsoll').setAttribute('transform',dreh(z[1]));$('zest').setAttribute('transform',dreh(z[3]));
+  for(const[id,x,s,u]of[['ml',166,z[6],z[4]],['mr',734,z[7],z[5]]]){const l=Math.min(140,s*320),y=164-l;$(id).querySelector('.f').setAttribute('d',l<2?'':`M${x-4} 164V${y+12}h-7L${x} ${y}l11 12h-7V164z`);$(id).querySelector('.p').setAttribute('opacity',(.75-.4*Math.min(1,u)).toFixed(2))}
+  $('vsoll').textContent=de(z[1])+'°';$('vist').textContent=de(z[2])+'°';$('vest').textContent=de(z[3])+'°';$('vl').textContent=de(z[4]*100,0)+' %';$('vr').textContent=de(z[5]*100,0)+' %';
+}
+function bild(t){
+  requestAnimationFrame(bild);if(!W)return;
+  const dt=Math.min(.1,(t-letzte)/1000||0);letzte=t;
+  if(!pause){rest+=dt*(lupe?.2:1)*100;while(rest>=1){W.takte(5);verlauf.push([...zst()]);rest--}while(verlauf.length>1001)verlauf.shift()}
+  zeichne(zst());livePlot();
+}
+const sollSetzen=v=>{$('soll').value=v;$('osoll').textContent=de(+v,0)+'°';W&&W.soll(+v)};
+$('soll').oninput=e=>sollSetzen(e.target.value);sollSetzen(0);
+$('sprung').onclick=()=>{const zu=+$('soll').value===10?0:10;sollSetzen(zu);$('sprung').textContent=zu?'Zurück auf 0°':'Sprung auf 10°'};
+// Links anstoßen drückt den linken Arm nach unten, der Winkel wächst.
+$('sl').onclick=()=>W.stoss(1);$('sr').onclick=()=>W.stoss(-1);
+const schalter=(id,f)=>$(id).onclick=()=>{const an=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',an);f(an)};
+schalter('aus',a=>{aus=a;W.motoren_aus(a?1:0)});schalter('pause',a=>pause=a);schalter('lupe',a=>lupe=a);
+$('neu').onclick=neustart;$('abn').onclick=abnahme;
+const waehle=()=>{wahlF=+$('wf').value;wahlP=+$('wp').value;sichern();reglerZeigen();neustart();abnahme()};
+$('wf').onchange=$('wp').onchange=waehle;
+$('grund').onclick=()=>{for(let f=0;f<4;f++){const k=(f===3?wahlF:wahlP)+'-'+f;W.regler_setzen(+k[0],f,werk[k]);delete merk.g[k]}sichern();reglerZeigen();abnahme()};
+$('pgrund').onclick=()=>{pwerk.forEach((p,i)=>W.param_setzen(i,p.b));merk.p={};sichern();paramZeigen();abnahme()};
+$('kopie').onclick=async()=>{const v=(r,f,n)=>W.regler_wert(r,f).toFixed(n)+'f',t=`// mein_filter.h\nzeitkonstante_s = ${v(wahlF,3,2)};\n// mein_pid.h\nkp = ${v(wahlP,0,4)};\nki = ${v(wahlP,1,3)};\nkd = ${v(wahlP,2,4)};`;
+  try{await navigator.clipboard.writeText(t);$('kmeld').textContent='Kopiert.'}catch{$('kmeld').textContent=t.replace(/\/\/.*\n/g,'').replace(/\n/g,' ')}};
+new ResizeObserver(abnahmePlot).observe($('ca'));
+
+if(merk.wahlF!=null){wahlF=merk.wahlF?1:0;wahlP=merk.wahlP?1:0}
+const start=BASIS?laden(Uint8Array.from(atob(BASIS),c=>c.charCodeAt(0))):Promise.resolve();
+start.catch(e=>{$('hinweis').hidden=false;$('hinweis').textContent='Die Simulation konnte nicht starten: '+e.message});
+requestAnimationFrame(bild);
+if(LOKAL){let v=0;const frage=async()=>{try{
+    const s=await(await fetch('/stand')).json(),k=$('fehler');k.hidden=!s.fehler;k.querySelector('pre').textContent=s.fehler;
+    if(s.version!==v){if((v||!W)&&!s.fehler)await laden(await(await fetch('/wasm')).arrayBuffer());v=s.version}
+  }catch{}setTimeout(frage,700)};start.finally(frage)}
+}
+</script></body></html>

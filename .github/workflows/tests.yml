@@ -1,0 +1,30 @@
+name: Tests am Zwilling
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  zwilling:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wippe-zwilling
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Referenz muss alle Tests bestehen
+        run: python wippe.py test --referenz
+      - name: Sketch für Cirkit Designer ist aktuell
+        run: python cirkit.py && git diff --exit-code -- cirkit
+      # Filter und PID entstehen noch. Sobald sie alle Tests bestehen,
+      # continue-on-error entfernen, dann sichert dieser Schritt den Stand ab.
+      - name: Eigener Filter und PID (Zwischenstand, blockiert noch nicht)
+        continue-on-error: true
+        run: python wippe.py test

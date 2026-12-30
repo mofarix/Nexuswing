@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Projekt
+.pio/
+.vscode/
+.DS_Store
+# Die Python-Vorlage oben ignoriert lib/, hier liegt aber der Reglercode.
+!wippe-zwilling/lib/
